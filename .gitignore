@@ -1,0 +1,18 @@
+# Solo se versiona lo necesario para reproducir el despliegue.
+# El resto (informe, capturas, notas) tiene datos personales o no hace falta.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/scripts/
+!/startup/
+!/app/
+!/docs/
+/docs/*
+!/docs/arquitectura.drawio
+!/docs/arquitectura.png
+__pycache__/
+*.sql
+*.tsv
+*.log
+.env

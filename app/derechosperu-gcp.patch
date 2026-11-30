@@ -1,0 +1,92 @@
+diff --git a/BackDerechosPeru/app/core/auth.py b/BackDerechosPeru/app/core/auth.py
+index 0feb1ed..61ec705 100644
+--- a/BackDerechosPeru/app/core/auth.py
++++ b/BackDerechosPeru/app/core/auth.py
+@@ -19,3 +19,3 @@ from fastapi import Depends, Header, HTTPException, status
+ from jose import JWTError, jwt
+-from sqlalchemy import select
++from sqlalchemy import select, text
+ from sqlalchemy.ext.asyncio import AsyncSession
+@@ -94,4 +94,6 @@ async def _load_user(token: str, db: AsyncSession) -> CurrentUser:
+     # El rol vive en profile (no en el JWT) para que un cambio de rol surta efecto
+-    # sin re-loguear. El trigger handle_new_user garantiza que la fila exista.
++    # sin re-loguear.
+     role = await db.scalar(select(Profile.role).where(Profile.id == user_id))
++    if role is None:
++        await _register_user(user_id, payload, db)
+     return CurrentUser(id=user_id, role=role or "ciudadano", email=payload.get("email"))
+@@ -99,2 +101,16 @@ async def _load_user(token: str, db: AsyncSession) -> CurrentUser:
+ 
++async def _register_user(user_id: uuid.UUID, payload: dict, db: AsyncSession) -> None:
++    """Primer acceso: con la BD fuera de Supabase no hay trigger que cree estas filas."""
++    meta = payload.get("user_metadata") or {}
++    await db.execute(
++        text("insert into auth.users (id, email) values (:id, :email) on conflict (id) do nothing"),
++        {"id": user_id, "email": payload.get("email")},
++    )
++    await db.execute(
++        text("insert into profile (id, display_name) values (:id, :name) on conflict (id) do nothing"),
++        {"id": user_id, "name": meta.get("display_name")},
++    )
++    await db.commit()
++
++
+ async def get_current_user(
+diff --git a/BackDerechosPeru/tests/test_alta_usuario.py b/BackDerechosPeru/tests/test_alta_usuario.py
+new file mode 100644
+index 0000000..07b905d
+--- /dev/null
++++ b/BackDerechosPeru/tests/test_alta_usuario.py
+@@ -0,0 +1,52 @@
++"""Alta de usuario en el primer acceso (BD fuera de Supabase).
++
++Ejecutar:  python -m tests.test_alta_usuario
++"""
++import asyncio
++import uuid
++
++from app.core import auth
++
++
++class _Db:
++    def __init__(self, role):
++        self.role, self.sql, self.commits = role, [], 0
++
++    async def scalar(self, _query):
++        return self.role
++
++    async def execute(self, query, params):
++        self.sql.append((str(query), params))
++
++    async def commit(self):
++        self.commits += 1
++
++
++def _load(db, payload):
++    original = auth._decode
++    auth._decode = lambda _token: payload
++    try:
++        return asyncio.run(auth._load_user("token", db))
++    finally:
++        auth._decode = original
++
++
++def test_usuario_nuevo_se_registra():
++    db = _Db(role=None)
++    uid = uuid.uuid4()
++    user = _load(db, {"sub": str(uid), "email": "a@b.pe", "user_metadata": {"display_name": "Ana"}})
++    assert user.role == "ciudadano" and db.commits == 1
++    assert "auth.users" in db.sql[0][0] and db.sql[0][1] == {"id": uid, "email": "a@b.pe"}
++    assert "profile" in db.sql[1][0] and db.sql[1][1] == {"id": uid, "name": "Ana"}
++
++
++def test_usuario_existente_no_escribe():
++    db = _Db(role="admin")
++    user = _load(db, {"sub": str(uuid.uuid4())})
++    assert user.role == "admin" and db.sql == [] and db.commits == 0
++
++
++if __name__ == "__main__":
++    test_usuario_nuevo_se_registra()
++    test_usuario_existente_no_escribe()
++    print("OK: alta de usuario")
