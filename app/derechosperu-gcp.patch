@@ -90,3 +90,16 @@ index 0000000..07b905d
 +    test_usuario_nuevo_se_registra()
 +    test_usuario_existente_no_escribe()
 +    print("OK: alta de usuario")
+diff --git a/BackDerechosPeru/app/services/chat_service.py b/BackDerechosPeru/app/services/chat_service.py
+index b5763fd..7699a23 100644
+--- a/BackDerechosPeru/app/services/chat_service.py
++++ b/BackDerechosPeru/app/services/chat_service.py
+@@ -1,2 +1,2 @@
+-"""Chat constitucional: RAG primera llamada (con log) + historial en Groq llama-3.3-70b-versatile."""
++"""Chat constitucional: RAG primera llamada (con log) + historial en Groq openai/gpt-oss-120b."""
+ from __future__ import annotations
+@@ -71,3 +71,3 @@ async def chat(
+     completion = client.chat.completions.create(
+-        model="llama-3.3-70b-versatile",
++        model="openai/gpt-oss-120b",
+         messages=messages,

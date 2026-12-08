@@ -26,6 +26,9 @@ for id in $(gcloud beta monitoring channels list --filter='displayName="correo-d
 done
 
 # Balanceadores y cómputo
+borrar compute forwarding-rules delete fr-web-https --global
+borrar compute target-https-proxies delete proxy-web-https --global
+borrar compute ssl-certificates delete cert-web --global
 borrar compute forwarding-rules delete fr-web --global
 borrar compute target-http-proxies delete proxy-web --global
 borrar compute url-maps delete um-web --global

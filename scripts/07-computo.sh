@@ -75,4 +75,16 @@ existe compute forwarding-rules describe fr-web --global ||
     --target-http-proxy=proxy-web --ports=80
 
 IP=$(gcloud compute addresses describe ip-web --global --format='value(address)')
-echo "Cómputo listo. En unos 5 a 10 minutos abre: http://$IP"
+
+# HTTPS con certificado administrado por Google. Sin dominio propio se usa sslip.io (resuelve a la IP).
+# Con dominio propio: DOMINIO=app.ejemplo.com, y su registro A debe apuntar a la IP antes del certificado.
+DOMINIO="${DOMINIO:-${IP//./-}.sslip.io}"
+existe compute ssl-certificates describe cert-web --global ||
+  gcloud compute ssl-certificates create cert-web --domains=$DOMINIO --global
+existe compute target-https-proxies describe proxy-web-https --global ||
+  gcloud compute target-https-proxies create proxy-web-https --url-map=um-web --ssl-certificates=cert-web
+existe compute forwarding-rules describe fr-web-https --global ||
+  gcloud compute forwarding-rules create fr-web-https --global --load-balancing-scheme=EXTERNAL_MANAGED \
+    --address=ip-web --target-https-proxy=proxy-web-https --ports=443
+
+echo "Cómputo listo. El certificado tarda de 5 a 60 minutos; luego abre: https://$DOMINIO"

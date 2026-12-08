@@ -53,7 +53,8 @@ cd "$INFRA"
 ```
 
 El parche hace que el backend registre en Cloud SQL a cada usuario en su primer acceso, y `sed` hace que
-el frontend llame a `/api` en el mismo origen. Para usar otro proyecto de Supabase, cambie `supabaseUrl` y
+el frontend llame a `/api` en el mismo origen. El parche también cambia el modelo del asistente a
+`openai/gpt-oss-120b`; si Groq lo retira, actualícelo en `BackDerechosPeru/app/services/chat_service.py`. Para usar otro proyecto de Supabase, cambie `supabaseUrl` y
 `supabaseAnonKey` en `FrontDerechosPeru/src/environments/environment.prod.ts`.
 
 ## 2. Exportar los datos de Supabase
@@ -80,7 +81,7 @@ bash scripts/03-acceso.sh               # firewall y bastion
 bash scripts/04-datos.sh                # Cloud SQL (tarda), secretos, Artifact Registry, buckets
 APP_DIR=../DerechosPeru bash scripts/05-app.sh      # imagen (unos 3 GB) y frontend
 DUMP_DIR=../volcado bash scripts/06-bd.sh           # importar datos: una sola vez
-bash scripts/07-computo.sh              # plantillas, grupos y balanceadores
+bash scripts/07-computo.sh              # plantillas, grupos y balanceadores (HTTP y HTTPS)
 bash scripts/08-discos.sh               # servidor de archivos e instantáneas
 ALERT_EMAIL=correo@ejemplo.com bash scripts/09-monitoreo.sh
 ```
@@ -104,7 +105,9 @@ IP=$(gcloud compute addresses describe ip-web --global --format='value(address)'
 curl -s "http://$IP/api/estadisticas"
 ```
 
-Debe devolver los totales de títulos, capítulos y artículos. La aplicación está en `http://IP`.
+Debe devolver los totales de títulos, capítulos y artículos. La aplicación está en la dirección `https://`
+que imprime `07-computo.sh`; el certificado tarda de 5 a 60 minutos en activarse. Para iniciar sesión, añada
+esa dirección en Supabase (Authentication → URL Configuration).
 
 ## 5. Pruebas de resiliencia
 
@@ -151,7 +154,8 @@ listas salgan vacías y borre la carpeta del volcado.
 
 ## Limitaciones
 
-- El balanceador atiende solo HTTP: no usar contraseñas reales hasta configurar HTTPS.
+- HTTPS usa un dominio de pruebas de `sslip.io` (o `DOMINIO=...` si se tiene uno). El puerto 80 sigue
+  abierto sin redirección a HTTPS.
 - En el despliegue original el Ops Agent del bastion se instaló con una política de la consola; aquí lo
   instala el script de arranque.
 - `srv-archivos` es una sola máquina, recuperable desde instantáneas.
